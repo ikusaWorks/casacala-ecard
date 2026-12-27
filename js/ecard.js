@@ -8,7 +8,7 @@
   var quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var medir = window.CASACALA_MEDIR || function () {};
 
-  function abrir(d) { if (!d.open) { d.showModal ? d.showModal() : d.setAttribute("open", ""); } }
+  function abrir(d) { if (!d.open) { d.showModal ? d.showModal() : d.setAttribute("open", ""); d.focus({ preventScroll: true }); } }
   function cerrar(d) { if (d.open) { d.close ? d.close() : d.removeAttribute("open"); } }
 
   /* ---------- Galería ---------- */
@@ -29,7 +29,7 @@
     abrir(galeria); irA(sala); marcar();
     if (!vista) { vista = true; medir("ViewContent", "Galería de la casa"); }
   }
-  galeria.addEventListener("animationend", function () { galeria.classList.remove("entra"); });
+  galeria.addEventListener("animationend", function (e) { if (e.target === galeria) galeria.classList.remove("entra"); });
 
   var botones = $$(".g-nav button"), pendiente = false;
   function marcar() {
@@ -37,6 +37,7 @@
     var limite = $(".g-barra").offsetHeight + 120, cual = null;
     $$(".sala", galeria).forEach(function (s) { if (s.getBoundingClientRect().top < limite) cual = s.id.slice(2); });
     if (galeria.scrollTop + galeria.clientHeight > galeria.scrollHeight - 4) cual = "vista";
+    if (!cual) botones[0].parentNode.scrollLeft = 0;
     botones.forEach(function (b) {
       var on = b.dataset.sala === cual;
       if (on === (b.getAttribute("aria-current") === "true")) return;
@@ -126,6 +127,43 @@
     history.replaceState(null, "", location.pathname + location.search);
     history.pushState({ v: "galeria" }, "", "#casa");
     abrirGaleria("");
+  }
+
+  /* ---------- Muestra: las franjas se abren una vez solas; al primer toque se detienen ---------- */
+  var muestra = null;
+  function parar() { clearInterval(muestra); muestra = null; }
+  if (!quieto && !galeria.open) {
+    muestra = setInterval(function () {
+      if (document.hidden) return;
+      abrirTira((abierta + 1) % tiras.length);
+      if (abierta === 0) parar();
+    }, 2300);
+    ["pointerdown", "keydown", "wheel"].forEach(function (n) { addEventListener(n, parar, { passive: true }); });
+    celosia.addEventListener("pointermove", parar);
+  }
+
+  /* ---------- Toque: en el teléfono no hay hover, el dedo pone .toca ---------- */
+  var tocado = null;
+  function soltar(ms) { var t = tocado; tocado = null; if (t) setTimeout(function () { t.classList.remove("toca"); }, ms); }
+  document.addEventListener("touchstart", function (e) {
+    soltar(0);
+    tocado = e.target.closest("a,button");
+    if (tocado) tocado.classList.add("toca");
+  }, { passive: true });
+  document.addEventListener("touchmove", function () { soltar(0); }, { passive: true });
+  document.addEventListener("touchend", function () { soltar(450); });
+  document.addEventListener("touchcancel", function () { soltar(0); });
+
+  /* ---------- Las fotos se descubren al bajar ---------- */
+  if (!quieto && "IntersectionObserver" in window) {
+    var ojo = new IntersectionObserver(function (es) {
+      es.forEach(function (x) {
+        if (!x.isIntersecting) return;
+        ojo.unobserve(x.target); x.target.classList.remove("espera"); x.target.classList.add("llega");
+      });
+    }, { threshold: 0.08 });
+    fotos.forEach(function (f) { f.classList.add("espera"); ojo.observe(f); });
+    galeria.addEventListener("animationend", function (e) { e.target.classList.remove("llega"); });
   }
 
   /* ---------- Compartir ---------- */
