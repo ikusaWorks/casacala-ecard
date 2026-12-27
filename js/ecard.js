@@ -16,7 +16,7 @@
     var s = sala && $("#s-" + sala);
     if (!s) { galeria.scrollTop = 0; return; }
     var barra = $(".g-barra").offsetHeight;
-    var y = s.getBoundingClientRect().top - galeria.getBoundingClientRect().top + galeria.scrollTop - barra + 12;
+    var y = s.getBoundingClientRect().top - galeria.getBoundingClientRect().top + galeria.scrollTop - barra + (s.classList.contains("f-oliva") || s.classList.contains("f-arcilla") ? 0 : 20);
     galeria.scrollTo({ top: y, behavior: suave && !quieto ? "smooth" : "auto" });
   }
   function abrirGaleria(sala, desde) {
@@ -31,6 +31,24 @@
   }
   galeria.addEventListener("animationend", function (e) { if (e.target === galeria) galeria.classList.remove("entra"); });
 
+  /* Al bajar, el tallo crece detrás de las fotos y cada foto se desliza un poco dentro de su marco */
+  var bloques = $$(".fotos");
+  function recorrer() {
+    if (quieto) return;
+    var alto = innerHeight;
+    var medidas = bloques.map(function (b) { return b.getBoundingClientRect(); });
+    var cajas = fotos.map(function (f) { return f.getBoundingClientRect(); });
+    bloques.forEach(function (b, i) {
+      var m = medidas[i], v = (alto * 0.8 - m.top) / m.height;
+      b.style.setProperty("--p", Math.max(0, Math.min(1, v)) * 100 + "%");
+    });
+    fotos.forEach(function (f, i) {
+      var c = cajas[i];
+      if (c.bottom < -80 || c.top > alto + 80) return;
+      f.style.setProperty("--y", (((c.top + c.height / 2) / alto - 0.5) * -9).toFixed(2) + "%");
+    });
+  }
+
   var botones = $$(".g-nav button"), pendiente = false;
   function marcar() {
     pendiente = false;
@@ -38,12 +56,13 @@
     $$(".sala", galeria).forEach(function (s) { if (s.getBoundingClientRect().top < limite) cual = s.id.slice(2); });
     if (galeria.scrollTop + galeria.clientHeight > galeria.scrollHeight - 4) cual = "vista";
     if (!cual) botones[0].parentNode.scrollLeft = 0;
+    recorrer();
     botones.forEach(function (b) {
       var on = b.dataset.sala === cual;
       if (on === (b.getAttribute("aria-current") === "true")) return;
       if (!on) { b.removeAttribute("aria-current"); return; }
       b.setAttribute("aria-current", "true");
-      b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 60;
+      b.parentNode.scrollLeft = b.offsetLeft - (b.parentNode.clientWidth - b.offsetWidth) / 2;
     });
   }
   galeria.addEventListener("scroll", function () { if (!pendiente) { pendiente = true; requestAnimationFrame(marcar); } }, { passive: true });
